@@ -1,4 +1,4 @@
-const path = require('path');
+const { unlink } = require('node:fs/promises');
 const { app } = require('@azure/functions');
 const { v4: uuidv4 } = require('uuid');
 const { getBlobContainerClient, getCosmosContainer, getUserId } = require('../lib/azureClients');
@@ -46,10 +46,6 @@ function validateVisibility(value, fallback = 'public') {
 }
 
 function getImageExtension(file) {
-  const originalName = file.originalFilename || '';
-  const ext = path.extname(originalName).toLowerCase();
-  if (ext) return ext;
-
   const mimeMap = {
     'image/jpeg': '.jpg',
     'image/png': '.png',
@@ -65,7 +61,7 @@ function validateImageFile(file) {
     throw clientError('Image file is required.');
   }
 
-  if (!file.mimetype || !file.mimetype.toLowerCase().startsWith('image/')) {
+  if (!['image/jpeg', 'image/png', 'image/gif', 'image/webp'].includes(file.mimetype)) {
     throw clientError('Uploaded file must be an image.');
   }
 }
@@ -102,7 +98,7 @@ function handleApiError(err, context) {
     context.log(`request failed with status ${status}: ${err.message}`);
   }
 
-  return errorResponse(err.message || 'Unexpected API error.', status);
+  return errorResponse(status >= 500 ? 'Unexpected API error.' : (err.message || 'Request failed.'), status);
 }
 
 async function createAsset(request, context) {
@@ -110,46 +106,59 @@ async function createAsset(request, context) {
   context.log(`asset upload started for userId=${userId}`);
 
   const { fields, file } = await parseMultipartRequest(request);
-  validateImageFile(file);
+  try {
+    validateImageFile(file);
 
-  const id = uuidv4();
-  const now = new Date().toISOString();
-  const title = requireTitle(fields.title);
-  const visibility = validateVisibility(fields.visibility);
-  const blobName = `${userId}/${id}${getImageExtension(file)}`;
-  const blobContainerClient = getBlobContainerClient();
-  await blobContainerClient.createIfNotExists();
+    const id = uuidv4();
+    const now = new Date().toISOString();
+    const title = requireTitle(fields.title);
+    const visibility = validateVisibility(fields.visibility);
+    const blobName = `${userId}/${id}${getImageExtension(file)}`;
+    const blobContainerClient = getBlobContainerClient();
+    await blobContainerClient.createIfNotExists();
 
-  const blockBlobClient = blobContainerClient.getBlockBlobClient(blobName);
-  await blockBlobClient.uploadFile(file.filepath, {
-    blobHTTPHeaders: {
-      blobContentType: file.mimetype
+    const blockBlobClient = blobContainerClient.getBlockBlobClient(blobName);
+    await blockBlobClient.uploadFile(file.filepath, {
+      blobHTTPHeaders: {
+        blobContentType: file.mimetype
+      }
+    });
+    context.log(`blob uploaded assetId=${id} blobName=${blobName}`);
+
+    // Blob Storage holds the binary object; Cosmos DB stores queryable metadata for CRUD screens and APIs.
+    const asset = {
+      id,
+      assetId: id,
+      userId,
+      mediaType: 'image',
+      title,
+      description: cleanText(fields.description),
+      tags: normalizeTags(cleanText(fields.tags)),
+      visibility,
+      blobName,
+      blobUrl: blockBlobClient.url,
+      createdAt: now,
+      updatedAt: now,
+      status: 'active'
+    };
+
+    const cosmosContainer = getCosmosContainer();
+    try {
+      await cosmosContainer.items.create(asset);
+    } catch (err) {
+      try { await blockBlobClient.deleteIfExists(); }
+      catch { context.error('Upload compensation failed; reconciliation required.'); }
+      throw err;
     }
-  });
-  context.log(`blob uploaded assetId=${id} blobName=${blobName}`);
+    context.log(`metadata created assetId=${id} userId=${userId}`);
 
-  // Blob Storage holds the binary object; Cosmos DB stores queryable metadata for CRUD screens and APIs.
-  const asset = {
-    id,
-    assetId: id,
-    userId,
-    mediaType: 'image',
-    title,
-    description: cleanText(fields.description),
-    tags: normalizeTags(cleanText(fields.tags)),
-    visibility,
-    blobName,
-    blobUrl: blockBlobClient.url,
-    createdAt: now,
-    updatedAt: now,
-    status: 'active'
-  };
-
-  const cosmosContainer = getCosmosContainer();
-  await cosmosContainer.items.create(asset);
-  context.log(`metadata created assetId=${id} userId=${userId}`);
-
-  return jsonResponse(asset, 201);
+    return jsonResponse(asset, 201);
+  } finally {
+    if (file?.filepath) {
+      try { await unlink(file.filepath); }
+      catch (err) { if (err.code !== 'ENOENT') context.error('Temporary upload cleanup failed.'); }
+    }
+  }
 }
 
 async function listAssets(context) {

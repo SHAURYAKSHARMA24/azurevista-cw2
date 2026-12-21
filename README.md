@@ -2,11 +2,24 @@
 
 AzureVista is a COM682 Cloud Native Development Coursework 2 image-sharing application. It implements a React/Vite frontend and a Node.js Azure Functions REST API that stores image files in Azure Blob Storage and metadata records in Azure Cosmos DB for NoSQL. Application Insights is connected to the Function App so CRUD activity can be shown as monitoring evidence in the final video.
 
-Deployed backend API base URL:
+Historical deployment URL (not contacted or verified during local portfolio preparation):
 
 ```text
 https://func-azurevista-cw2-shaurya-bxa3ere7bhaehsfy.swedencentral-01.azurewebsites.net/api
 ```
+
+## Scope and verification
+
+This is a **single-user coursework demo**, not a multi-user secure image service.
+Functions use `authLevel: anonymous`; `USER_ID`/`demo-user` is server configuration,
+not authenticated identity. Everyone reaching the API acts on that same partition.
+The `visibility` field is metadata only: it does not enforce access control or
+change Blob permissions. A Blob URL is usable only according to storage settings;
+no signed-link or per-user authorisation flow is implemented. CORS is not authentication.
+
+Do not expose this demo to untrusted users. Azure credentials belong only in
+server settings; never put them in Vite client variables. See
+[local verification and limitations](docs/LOCAL_VERIFICATION.md).
 
 ## CW2 Requirement Mapping
 
