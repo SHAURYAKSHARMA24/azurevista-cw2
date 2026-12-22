@@ -201,7 +201,7 @@ After App Service is created, copy its public URL, for example `https://app-azur
 
 ## CI/CD Evidence
 
-This repo includes `.github/workflows/ci.yml`, which installs dependencies, builds the React frontend, and runs the API syntax check on pushes and pull requests to `main`. Azure App Service Deployment Center also added `.github/workflows/main_app-azurevista-frontend-shaurya.yml` for frontend deployment.
+This repo includes `.github/workflows/ci.yml`, which installs dependencies, builds the React frontend, runs the API syntax check, and runs the offline API tests (`npm test`, Azure clients mocked) on pushes and pull requests to `main`. Azure App Service Deployment Center also added `.github/workflows/main_app-azurevista-frontend-shaurya.yml` for frontend deployment.
 
 The App Service workflow must use Node 22 and run npm commands from `frontend`, not the repository root. It builds the Vite frontend, packages `dist`, `package.json`, `package-lock.json`, `server.js`, and `web.config`, then deploys that package to App Service.
 
