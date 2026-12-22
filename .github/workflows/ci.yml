@@ -10,6 +10,9 @@ on:
       - main
       - master
 
+permissions:
+  contents: read
+
 jobs:
   verify:
     name: Build frontend and check API
@@ -42,4 +45,8 @@ jobs:
 
       - name: Check API syntax
         run: npm run check
+        working-directory: api
+
+      - name: Run API tests
+        run: npm test
         working-directory: api

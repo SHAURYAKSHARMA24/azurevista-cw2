@@ -28,9 +28,13 @@ function errorResponse(message, status = 500) {
 
 async function readJson(request) {
   try {
-    return await request.json();
+    const body = await request.json();
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new Error();
+    return body;
   } catch {
-    return {};
+    const err = new Error('Request body must be a JSON object.');
+    err.statusCode = 400;
+    throw err;
   }
 }
 

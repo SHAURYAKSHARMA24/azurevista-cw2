@@ -2,11 +2,24 @@
 
 AzureVista is a COM682 Cloud Native Development Coursework 2 image-sharing application. It implements a React/Vite frontend and a Node.js Azure Functions REST API that stores image files in Azure Blob Storage and metadata records in Azure Cosmos DB for NoSQL. Application Insights is connected to the Function App so CRUD activity can be shown as monitoring evidence in the final video.
 
-Deployed backend API base URL:
+Historical deployment URL (not contacted or verified during local portfolio preparation):
 
 ```text
 https://func-azurevista-cw2-shaurya-bxa3ere7bhaehsfy.swedencentral-01.azurewebsites.net/api
 ```
+
+## Scope and verification
+
+This is a **single-user coursework demo**, not a multi-user secure image service.
+Functions use `authLevel: anonymous`; `USER_ID`/`demo-user` is server configuration,
+not authenticated identity. Everyone reaching the API acts on that same partition.
+The `visibility` field is metadata only: it does not enforce access control or
+change Blob permissions. A Blob URL is usable only according to storage settings;
+no signed-link or per-user authorisation flow is implemented. CORS is not authentication.
+
+Do not expose this demo to untrusted users. Azure credentials belong only in
+server settings; never put them in Vite client variables. See
+[local verification and limitations](docs/LOCAL_VERIFICATION.md).
 
 ## CW2 Requirement Mapping
 
@@ -188,7 +201,7 @@ After App Service is created, copy its public URL, for example `https://app-azur
 
 ## CI/CD Evidence
 
-This repo includes `.github/workflows/ci.yml`, which installs dependencies, builds the React frontend, and runs the API syntax check on pushes and pull requests to `main`. Azure App Service Deployment Center also added `.github/workflows/main_app-azurevista-frontend-shaurya.yml` for frontend deployment.
+This repo includes `.github/workflows/ci.yml`, which installs dependencies, builds the React frontend, runs the API syntax check, and runs the offline API tests (`npm test`, Azure clients mocked) on pushes and pull requests to `main`. Azure App Service Deployment Center also added `.github/workflows/main_app-azurevista-frontend-shaurya.yml` for frontend deployment.
 
 The App Service workflow must use Node 22 and run npm commands from `frontend`, not the repository root. It builds the Vite frontend, packages `dist`, `package.json`, `package-lock.json`, `server.js`, and `web.config`, then deploys that package to App Service.
 
