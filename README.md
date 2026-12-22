@@ -194,7 +194,7 @@ The App Service workflow must use Node 22 and run npm commands from `frontend`, 
 
 Deployment Center created federated Azure login secrets with names beginning `AZUREAPPSERVICE_CLIENTID_`, `AZUREAPPSERVICE_TENANTID_`, and `AZUREAPPSERVICE_SUBSCRIPTIONID_`. Keep those GitHub secrets in place for CI/CD.
 
-The deployment workflow runs on pushes to `main` and can also be started manually with `workflow_dispatch`. In the video, show a successful workflow run and the deployed App Service URL.
+The deployment workflow is started manually with `workflow_dispatch` from `main`; merging to `main` does not deploy. The coursework deployments in May 2026 ran automatically on push. In the video, show a successful workflow run and the deployed App Service URL.
 
 ## Testing Checklist
 
